@@ -262,15 +262,49 @@
     function loadVigilance() {
       var badge = document.getElementById("vig-status");
       var detail = document.getElementById("vig-detail");
-      getJson("https://vigilance.meteofrance.fr/data/NXFR33_LFPW_.json", function () {
-        badge.textContent = "Flux MF reçu (dpt " + DEPT + ")";
-        badge.style.background = "#1f7a4c";
-        detail.textContent = "Données chargées depuis Météo-France.";
-      }, function (reason) {
-        badge.textContent = "Blocage CORS (" + reason + ")";
-        badge.style.background = "#2b3a4a";
-        detail.innerHTML = "Le navigateur de la tablette bloque la lecture directe du JSON Météo-France. Ouvrez <a href='https://vigilance.meteofrance.fr/' target='_blank'>vigilance.meteofrance.fr</a> pour vérifier le 94.";
-      });
+      var target = "https://vigilance.meteofrance.fr/data/NXFR33_LFPW_.json";
+      var proxies = [
+        target,
+        "https://api.allorigins.win/raw?url=" + encodeURIComponent(target),
+        "https://corsproxy.io/?" + encodeURIComponent(target)
+      ];
+
+      function tryProxy(i) {
+        if (i >= proxies.length) {
+          badge.textContent = "Vigilance 94 indisponible";
+          badge.style.background = "#2b3a4a";
+          detail.innerHTML = "Relais bloqués par le réseau ou Android 7.1. Ouvrez <a href='https://vigilance.meteofrance.fr/' target='_blank'>vigilance.meteofrance.fr</a>.";
+          return;
+        }
+        getJson(proxies[i], function (data) {
+          var color = "Inconnue";
+          var bg = "#2b3a4a";
+          try {
+            var list = data.product.periods;
+            var maxVal = 0;
+            for (var p = 0; p < list.length; p++) {
+              var depts = list[p].timelseries || list[p].timelines || [];
+              for (var d = 0; d < depts.length; d++) {
+                if (String(depts[d].domain_id) === DEPT) {
+                  var v = parseInt(depts[d].max_color_id, 10) || 0;
+                  if (v > maxVal) maxVal = v;
+                }
+              }
+            }
+            if (maxVal === 1) { color = "Vert"; bg = "#1f7a4c"; }
+            else if (maxVal === 2) { color = "Jaune"; bg = "#b7950b"; }
+            else if (maxVal === 3) { color = "Orange"; bg = "#d35400"; }
+            else if (maxVal >= 4) { color = "Rouge"; bg = "#922b21"; }
+          } catch (e) {}
+          badge.textContent = "94 : " + color;
+          badge.style.background = bg;
+          detail.textContent = "Flux Météo-France récupéré via relais.";
+        }, function () {
+          tryProxy(i + 1);
+        });
+      }
+
+      tryProxy(0);
     }
 
     function loadWeather() {
