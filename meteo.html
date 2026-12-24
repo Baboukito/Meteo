@@ -154,7 +154,7 @@
     </div>
   </div>
 
-  <div class="footer">Source : Open-Meteo (météo + air) · MAJ auto 5 min · <a href="https://vigilance.meteofrance.fr/" target="_blank">Vigilance MF</a></div>
+  <div class="footer">Source : Open-Meteo + GitHub Actions/MF · MAJ auto 5 min · <a href="https://vigilance.meteofrance.fr/" target="_blank">Vigilance MF</a></div>
 
   <script>
     var CITY = "Nogent-sur-Marne";
@@ -262,49 +262,25 @@
     function loadVigilance() {
       var badge = document.getElementById("vig-status");
       var detail = document.getElementById("vig-detail");
-      var target = "https://vigilance.meteofrance.fr/data/NXFR33_LFPW_.json";
-      var proxies = [
-        target,
-        "https://api.allorigins.win/raw?url=" + encodeURIComponent(target),
-        "https://corsproxy.io/?" + encodeURIComponent(target)
-      ];
+      var url = "./vigilance94.json?t=" + (new Date().getTime());
 
-      function tryProxy(i) {
-        if (i >= proxies.length) {
-          badge.textContent = "Vigilance 94 indisponible";
-          badge.style.background = "#2b3a4a";
-          detail.innerHTML = "Relais bloqués par le réseau ou Android 7.1. Ouvrez <a href='https://vigilance.meteofrance.fr/' target='_blank'>vigilance.meteofrance.fr</a>.";
-          return;
-        }
-        getJson(proxies[i], function (data) {
-          var color = "Inconnue";
-          var bg = "#2b3a4a";
-          try {
-            var list = data.product.periods;
-            var maxVal = 0;
-            for (var p = 0; p < list.length; p++) {
-              var depts = list[p].timelseries || list[p].timelines || [];
-              for (var d = 0; d < depts.length; d++) {
-                if (String(depts[d].domain_id) === DEPT) {
-                  var v = parseInt(depts[d].max_color_id, 10) || 0;
-                  if (v > maxVal) maxVal = v;
-                }
-              }
-            }
-            if (maxVal === 1) { color = "Vert"; bg = "#1f7a4c"; }
-            else if (maxVal === 2) { color = "Jaune"; bg = "#b7950b"; }
-            else if (maxVal === 3) { color = "Orange"; bg = "#d35400"; }
-            else if (maxVal >= 4) { color = "Rouge"; bg = "#922b21"; }
-          } catch (e) {}
-          badge.textContent = "94 : " + color;
-          badge.style.background = bg;
-          detail.textContent = "Flux Météo-France récupéré via relais.";
-        }, function () {
-          tryProxy(i + 1);
-        });
-      }
+      getJson(url, function (data) {
+        var v = parseInt(data.color_id, 10) || 0;
+        var label = data.label || "Inconnue";
+        var bg = "#2b3a4a";
+        if (v === 1) bg = "#1f7a4c";
+        else if (v === 2) bg = "#b7950b";
+        else if (v === 3) bg = "#d35400";
+        else if (v >= 4) bg = "#922b21";
 
-      tryProxy(0);
+        badge.textContent = DEPT + " : " + label;
+        badge.style.background = bg;
+        detail.textContent = "MAJ Action (UTC) : " + (data.updated_utc || "--");
+      }, function (reason) {
+        badge.textContent = "Vigilance 94 en attente";
+        badge.style.background = "#2b3a4a";
+        detail.innerHTML = "Fichier local introuvable (" + reason + "). Lancez l'Action ou ouvrez <a href='https://vigilance.meteofrance.fr/' target='_blank'>vigilance.meteofrance.fr</a>.";
+      });
     }
 
     function loadWeather() {
