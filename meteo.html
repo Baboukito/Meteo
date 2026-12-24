@@ -1,0 +1,364 @@
+<!doctype html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Météo Complète</title>
+  <style>
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      padding: 10px;
+      font-family: sans-serif;
+      background: #0e141b;
+      color: #eef3f8;
+    }
+    .topbar {
+      display: table;
+      width: 100%;
+      background: #131c24;
+      border: 1px solid #243444;
+      border-radius: 10px;
+      padding: 8px 12px;
+      margin-bottom: 8px;
+      font-size: 13px;
+    }
+    .topbar-left { display: table-cell; font-weight: bold; }
+    .topbar-right { display: table-cell; text-align: right; color: #9fb0c2; }
+    .grid {
+      display: table;
+      width: 100%;
+      border-spacing: 7px;
+      table-layout: fixed;
+    }
+    .row-tr { display: table-row; }
+    .card {
+      display: table-cell;
+      background: #16202a;
+      border-radius: 12px;
+      padding: 11px;
+      vertical-align: top;
+    }
+    .temp { font-size: 40px; font-weight: bold; line-height: 1.1; margin-top: 4px; }
+    .muted { color: #9fb0c2; font-size: 12px; }
+    .kpi { font-size: 18px; font-weight: bold; margin-top: 4px; }
+    .err { color: #f4a261; font-size: 13px; margin-bottom: 6px; }
+    .slots { width: 100%; border-collapse: separate; border-spacing: 4px; margin-top: 5px; }
+    .slot {
+      background: #1f2d3b;
+      border-radius: 8px;
+      padding: 6px 3px;
+      text-align: center;
+      font-size: 11px;
+    }
+    .vig-badge {
+      display: inline-block;
+      padding: 3px 8px;
+      border-radius: 6px;
+      font-size: 12px;
+      font-weight: bold;
+      margin-top: 4px;
+      background: #2b3a4a;
+      color: #eef3f8;
+    }
+    a { color: #74c0fc; text-decoration: none; }
+    .footer {
+      text-align: center;
+      color: #7c8fa3;
+      font-size: 11px;
+      margin-top: 6px;
+    }
+  </style>
+</head>
+<body>
+  <div class="topbar">
+    <div class="topbar-left" id="clock-date">--/--/---- · --:--:--</div>
+    <div class="topbar-right" id="sync-info">Sync : --</div>
+  </div>
+  <div id="err" class="err"></div>
+
+  <div class="grid">
+    <div class="row-tr">
+      <div class="card" style="width:34%;">
+        <div id="city" style="font-size:18px;font-weight:bold;">Chargement...</div>
+        <div id="updated" class="muted">Donnée : --:--</div>
+        <div class="temp" id="temp">--°</div>
+        <div class="muted" id="feels">Ressenti --°</div>
+      </div>
+      <div class="card" style="width:20%;">
+        <div class="muted">Soleil</div>
+        <div class="kpi" id="sunrise">--:--</div>
+        <div class="muted">Lever</div>
+        <div class="kpi" id="sunset">--:--</div>
+        <div class="muted">Coucher</div>
+      </div>
+      <div class="card" style="width:46%;">
+        <div class="muted">Qualité de l'air (indice UE µg/m³)</div>
+        <div class="kpi" id="aqi">--</div>
+        <div class="muted" id="pm">PM2.5 -- · PM10 --</div>
+        <div class="muted" id="gases" style="margin-top:3px;">NO₂ -- · O₃ -- · CO --</div>
+      </div>
+    </div>
+  </div>
+
+  <div class="grid">
+    <div class="row-tr">
+      <div class="card" style="width:26%;">
+        <div class="muted">Pluie / Humidité</div>
+        <div class="kpi" id="rain">--</div>
+        <div class="muted" id="rain-sub">Cumul 1h : -- · Hum --%</div>
+      </div>
+      <div class="card" style="width:24%;">
+        <div class="muted">Vent / Pression</div>
+        <div class="kpi" id="wind">-- km/h</div>
+        <div class="muted" id="pressure">-- hPa</div>
+      </div>
+      <div class="card" style="width:25%;">
+        <div class="muted">UV &amp; Jour</div>
+        <div class="kpi" id="uv-day">--</div>
+        <div class="muted" id="saint">Fête : --</div>
+      </div>
+      <div class="card" style="width:25%;">
+        <div class="muted">Lune</div>
+        <div class="kpi" id="moon-phase">--</div>
+        <div class="muted" id="moon-next">Pleine lune : --</div>
+      </div>
+    </div>
+  </div>
+
+  <div class="grid">
+    <div class="row-tr">
+      <div class="card">
+        <div class="muted">Vigilance départementale (94 - Val-de-Marne)</div>
+        <div id="vig-status" class="vig-badge">Vérification...</div>
+        <div id="vig-detail" class="muted" style="margin-top:5px;"></div>
+      </div>
+    </div>
+  </div>
+
+  <div class="grid">
+    <div class="row-tr">
+      <div class="card">
+        <div class="muted">Prochaines heures</div>
+        <table class="slots"><tr id="hourly"></tr></table>
+      </div>
+    </div>
+  </div>
+
+  <div class="grid">
+    <div class="row-tr">
+      <div class="card">
+        <div class="muted">7 jours</div>
+        <table class="slots"><tr id="daily"></tr></table>
+      </div>
+    </div>
+  </div>
+
+  <div class="footer">Source : Open-Meteo (météo + air) · MAJ auto 5 min · <a href="https://vigilance.meteofrance.fr/" target="_blank">Vigilance MF</a></div>
+
+  <script>
+    var CITY = "Nogent-sur-Marne";
+    var DEPT = "94";
+    var LAT = 48.838;
+    var LON = 2.482;
+    var REFRESH_MS = 5 * 60 * 1000;
+
+    var DAYS_FR = ["Dimanche", "Lundi", "Mardi", "Mercredi", "Jeudi", "Vendredi", "Samedi"];
+    var MONTHS_FR = ["janv.", "févr.", "mars", "avr.", "mai", "juin", "juil.", "août", "sept.", "oct.", "nov.", "déc."];
+
+    var SAINTS = {
+      "01-01": "Jour de l'an", "12-24": "Adèle", "12-25": "Noël", "12-26": "Étienne",
+      "12-27": "Jean", "12-28": "Innocents", "12-29": "David", "12-30": "Roger", "12-31": "Sylvestre"
+    };
+
+    function pad2(n) { return ("0" + n).slice(-2); }
+
+    function updateClock() {
+      var now = new Date();
+      var txt = DAYS_FR[now.getDay()] + " " + now.getDate() + " " + MONTHS_FR[now.getMonth()] + " " + now.getFullYear() +
+        " · " + pad2(now.getHours()) + ":" + pad2(now.getMinutes()) + ":" + pad2(now.getSeconds());
+      document.getElementById("clock-date").textContent = txt;
+    }
+
+    function fmtTime(iso) {
+      if (!iso || iso.indexOf("T") === -1) return "--:--";
+      return iso.split("T")[1].slice(0, 5);
+    }
+
+    function showErr(msg) { document.getElementById("err").textContent = msg; }
+
+    function getSaintDuJour(d) {
+      var key = pad2(d.getMonth() + 1) + "-" + pad2(d.getDate());
+      return SAINTS[key] || "Calendrier local";
+    }
+
+    function computeMoonInfo(now) {
+      var synodic = 29.53058867;
+      var knownNewMoon = Date.UTC(2000, 0, 6, 18, 14, 0);
+      var cycle = ((((now.getTime() - knownNewMoon) / 86400000) % synodic) + synodic) % synodic;
+      var phaseName = "Nouvelle lune";
+      if (cycle < 1.85) phaseName = "Nouvelle lune";
+      else if (cycle < 7.38) phaseName = "Premier croissant";
+      else if (cycle < 9.23) phaseName = "Premier quartier";
+      else if (cycle < 14.77) phaseName = "Gibbeuse croissante";
+      else if (cycle < 16.61) phaseName = "Pleine lune";
+      else if (cycle < 22.15) phaseName = "Gibbeuse décroissante";
+      else if (cycle < 23.99) phaseName = "Dernier quartier";
+      else phaseName = "Dernier croissant";
+
+      var daysToFull = (synodic / 2) - cycle;
+      if (daysToFull < 0) daysToFull += synodic;
+      var d = Math.round(daysToFull);
+      return {
+        name: phaseName,
+        next: d === 0 ? "Pleine lune : aujourd'hui" : "Pleine lune : dans " + d + (d > 1 ? " jours" : " jour")
+      };
+    }
+
+    function getAqiInfo(aqi) {
+      if (aqi === null || aqi === undefined || isNaN(aqi)) return { label: "Indispo", color: "#9fb0c2", tip: "Pas de donnée" };
+      if (aqi <= 20) return { label: "Très bon", color: "#2ecc71", tip: "Air propre" };
+      if (aqi <= 40) return { label: "Bon", color: "#7bed9f", tip: "RAS" };
+      if (aqi <= 60) return { label: "Moyen", color: "#f1c40f", tip: "Un peu chargé" };
+      if (aqi <= 80) return { label: "Médiocre", color: "#e67e22", tip: "Sensibles : prudence" };
+      if (aqi <= 100) return { label: "Mauvais", color: "#e74c3c", tip: "Pollution marquée" };
+      return { label: "Très mauvais", color: "#9b59b6", tip: "Évitez dehors" };
+    }
+
+    function getRainStatus(mm, hum, prevMm) {
+      if (mm !== null && mm !== undefined && mm > 0) {
+        if (mm < 1) return { text: "Bruine (" + mm + " mm)", color: "#74c0fc" };
+        if (mm < 4) return { text: "Pluie (" + mm + " mm)", color: "#4ea8de" };
+        return { text: "Forte pluie (" + mm + " mm)", color: "#f4a261" };
+      }
+      if ((prevMm && prevMm > 0) || (hum !== null && hum !== undefined && hum >= 88)) {
+        return { text: "Sol humide / 0 mm", color: "#9ec5fe" };
+      }
+      return { text: "Sec (0 mm)", color: "#eef3f8" };
+    }
+
+    function getJson(url, onSuccess, onFail) {
+      var xhr = new XMLHttpRequest();
+      xhr.open("GET", url, true);
+      xhr.onreadystatechange = function () {
+        if (xhr.readyState === 4) {
+          if (xhr.status >= 200 && xhr.status < 300) {
+            try { onSuccess(JSON.parse(xhr.responseText)); }
+            catch (e) { if (onFail) onFail("Lecture JSON impossible"); }
+          } else if (onFail) onFail("HTTP " + xhr.status);
+        }
+      };
+      xhr.onerror = function () { if (onFail) onFail("Erreur réseau / CORS"); };
+      xhr.send();
+    }
+
+    function findStartHourIndex(times) {
+      var now = new Date();
+      var target = now.getFullYear() + "-" + pad2(now.getMonth() + 1) + "-" + pad2(now.getDate()) + "T" + pad2(now.getHours()) + ":00";
+      for (var i = 0; i < times.length; i++) { if (times[i] >= target) return i; }
+      return 0;
+    }
+
+    function loadVigilance() {
+      var badge = document.getElementById("vig-status");
+      var detail = document.getElementById("vig-detail");
+      getJson("https://vigilance.meteofrance.fr/data/NXFR33_LFPW_.json", function () {
+        badge.textContent = "Flux MF reçu (dpt " + DEPT + ")";
+        badge.style.background = "#1f7a4c";
+        detail.textContent = "Données chargées depuis Météo-France.";
+      }, function (reason) {
+        badge.textContent = "Blocage CORS (" + reason + ")";
+        badge.style.background = "#2b3a4a";
+        detail.innerHTML = "Le navigateur de la tablette bloque la lecture directe du JSON Météo-France. Ouvrez <a href='https://vigilance.meteofrance.fr/' target='_blank'>vigilance.meteofrance.fr</a> pour vérifier le 94.";
+      });
+    }
+
+    function loadWeather() {
+      showErr("");
+      var now = new Date();
+      var moon = computeMoonInfo(now);
+      document.getElementById("moon-phase").textContent = moon.name;
+      document.getElementById("moon-next").textContent = moon.next;
+      document.getElementById("saint").textContent = "Fête : " + getSaintDuJour(now);
+
+      var weatherUrl =
+        "https://api.open-meteo.com/v1/forecast?latitude=" + LAT + "&longitude=" + LON +
+        "&current=temperature_2m,apparent_temperature,relative_humidity_2m,precipitation,pressure_msl,wind_speed_10m" +
+        "&hourly=temperature_2m,precipitation_probability,precipitation" +
+        "&daily=temperature_2m_max,temperature_2m_min,precipitation_sum,sunrise,sunset,uv_index_max" +
+        "&timezone=auto";
+
+      var aqUrl =
+        "https://air-quality-api.open-meteo.com/v1/air-quality?latitude=" + LAT + "&longitude=" + LON +
+        "&current=european_aqi,pm2_5,pm10,nitrogen_dioxide,ozone,carbon_monoxide";
+
+      getJson(weatherUrl, function (w) {
+        var tNow = new Date();
+        var cur = w.current || {};
+        var idx = findStartHourIndex(w.hourly.time);
+        var prevRain = idx > 0 ? w.hourly.precipitation[idx - 1] : 0;
+
+        document.getElementById("city").textContent = CITY;
+        document.getElementById("updated").textContent = "Obs API : " + fmtTime(cur.time);
+        document.getElementById("sync-info").textContent = "Requête : " + pad2(tNow.getHours()) + ":" + pad2(tNow.getMinutes()) + ":" + pad2(tNow.getSeconds());
+
+        document.getElementById("temp").textContent = (cur.temperature_2m !== undefined ? Math.round(cur.temperature_2m) : "--") + "°";
+        document.getElementById("feels").textContent = "Ressenti " + (cur.apparent_temperature !== undefined ? Math.round(cur.apparent_temperature) : "--") + "°";
+
+        var rainInfo = getRainStatus(cur.precipitation, cur.relative_humidity_2m, prevRain);
+        var rainEl = document.getElementById("rain");
+        rainEl.textContent = rainInfo.text;
+        rainEl.style.color = rainInfo.color;
+        document.getElementById("rain-sub").textContent = "1h préc. : " + (prevRain || 0) + " mm · Hum " + (cur.relative_humidity_2m || "--") + "%";
+
+        document.getElementById("wind").textContent = (cur.wind_speed_10m !== undefined ? Math.round(cur.wind_speed_10m) : "--") + " km/h";
+        document.getElementById("pressure").textContent = (cur.pressure_msl !== undefined ? Math.round(cur.pressure_msl) : "--") + " hPa";
+
+        document.getElementById("sunrise").textContent = fmtTime(w.daily.sunrise[0]);
+        document.getElementById("sunset").textContent = fmtTime(w.daily.sunset[0]);
+
+        var sr = fmtTime(w.daily.sunrise[0]).split(":");
+        var ss = fmtTime(w.daily.sunset[0]).split(":");
+        var totalMin = (parseInt(ss[0], 10) * 60 + parseInt(ss[1], 10)) - (parseInt(sr[0], 10) * 60 + parseInt(sr[1], 10));
+        document.getElementById("uv-day").textContent = "UV " + w.daily.uv_index_max[0] + " · " + Math.floor(totalMin / 60) + "h" + pad2(totalMin % 60);
+
+        var hourlyHtml = "";
+        for (var i = idx; i < Math.min(idx + 8, w.hourly.time.length); i++) {
+          hourlyHtml += '<td class="slot"><div>' + fmtTime(w.hourly.time[i]) + '</div>' +
+            '<div style="font-weight:bold;margin:3px 0;">' + Math.round(w.hourly.temperature_2m[i]) + '°</div>' +
+            '<div class="muted">' + (w.hourly.precipitation_probability[i] || 0) + '% · ' + (w.hourly.precipitation[i] || 0) + 'mm</div></td>';
+        }
+        document.getElementById("hourly").innerHTML = hourlyHtml;
+
+        var dailyHtml = "";
+        for (var j = 0; j < w.daily.time.length; j++) {
+          var p = w.daily.time[j].split("-");
+          dailyHtml += '<td class="slot"><div>' + p[2] + '/' + p[1] + '</div>' +
+            '<div style="font-weight:bold;margin:3px 0;">' + Math.round(w.daily.temperature_2m_max[j]) + '° / ' + Math.round(w.daily.temperature_2m_min[j]) + '°</div>' +
+            '<div class="muted">' + (w.daily.precipitation_sum[j] || 0) + 'mm</div></td>';
+        }
+        document.getElementById("daily").innerHTML = dailyHtml;
+      }, function (r) { showErr("Météo indisponible (" + r + ")."); });
+
+      getJson(aqUrl, function (a) {
+        var ac = a && a.current ? a.current : null;
+        var info = getAqiInfo(ac ? ac.european_aqi : null);
+        var aqiEl = document.getElementById("aqi");
+        aqiEl.textContent = (ac && ac.european_aqi !== undefined) ? info.label + " (" + ac.european_aqi + ")" : info.label;
+        aqiEl.style.color = info.color;
+        if (ac) {
+          document.getElementById("pm").textContent = info.tip + " · PM2.5 " + ac.pm2_5 + " · PM10 " + ac.pm10 + " µg/m³";
+          document.getElementById("gases").textContent = "NO₂ " + ac.nitrogen_dioxide + " · O₃ " + ac.ozone + " · CO " + ac.carbon_monoxide + " µg/m³";
+        }
+      });
+
+      loadVigilance();
+    }
+
+    updateClock();
+    setInterval(updateClock, 1000);
+    loadWeather();
+    setInterval(loadWeather, REFRESH_MS);
+  </script>
+</body>
+</html>
