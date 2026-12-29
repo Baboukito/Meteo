@@ -3,6 +3,6 @@
   "color_id": 0,
   "label": "Vérifier MF",
   "status": "Flux MF indisponible (404)",
-  "last_error": "<urlopen error [Errno 111] Connection refused>",
-  "updated_utc": "2026-12-29T18:16:15Z"
+  "last_error": "Expecting value: line 1 column 1 (char 0)",
+  "updated_utc": "2026-12-29T23:52:12Z"
 }
